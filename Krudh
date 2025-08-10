@@ -1,0 +1,451 @@
+Of course. Here is the complete script with a "Kawaii" themed UI, built directly into the provided template. Just copy and paste this entire script into your executor.
+
+code
+Lua
+download
+content_copy
+expand_less
+
+-- Services that your UI will likely need.
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+-- Load the core spawner library from the source.
+local Spawner
+local success, result = pcall(function()
+	if not workspace:FindFirstChild("PetsPhysical") then
+		Instance.new("Folder", workspace).Name = "PetsPhysical"
+	end
+	Spawner = loadstring(game:HttpGet("https://codeberg.org/GrowAFilipino/GrowAGarden/raw/branch/main/Spawner.lua", true))()
+end)
+
+-- If the library fails to load, stop the script.
+if not success or not Spawner then
+	local errGui = Instance.new("ScreenGui", PlayerGui)
+	local errLabel = Instance.new("TextLabel", errGui)
+	errLabel.Size = UDim2.new(1, 0, 0, 100)
+	errLabel.Position = UDim2.new(0, 0, 0.5, -50)
+	errLabel.BackgroundColor3 = Color3.fromRGB(255, 80, 80)
+	errLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	errLabel.Text = "Spawner Library could not be loaded. This script will not work. Details: " .. tostring(result)
+	errLabel.Font = Enum.Font.SourceSans
+	errLabel.TextSize = 20
+	errLabel.TextWrapped = true
+	warn("Spawner Library could not be loaded. Details: " .. tostring(result))
+	task.wait(10)
+	errGui:Destroy()
+	return
+end
+
+-- A helper function to safely get data tables from the library.
+local function GetSafeData(fetchFunction)
+	local data = {}
+	local success, result = pcall(fetchFunction)
+	if success and type(result) == "table" then
+		data = result
+		table.sort(data)
+	end
+	return data
+end
+
+-- Fetch the item names. You will use these tables to populate your UI lists.
+local pet_names = GetSafeData(function() return Spawner:GetPets() end)
+local seed_names = GetSafeData(function() return Spawner:GetSeeds() end)
+local egg_names = GetSafeData(function() return Spawner:GetEggs() end)
+
+-- This is where you will write the code for your custom UI.
+local function BuildYourInterface()
+	
+	-- Helper function for cute button bounce animation
+	local function bounceButton(button)
+		local originalSize = button.Size
+		local tweenInfo = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		local largerSize = originalSize + UDim2.fromOffset(8, 8)
+		local smallerPos = button.Position - UDim2.fromOffset(4, 4)
+
+		local tween1 = TweenService:Create(button, tweenInfo, {Size = largerSize, Position = smallerPos})
+		local tween2 = TweenService:Create(button, tweenInfo, {Size = originalSize, Position = button.Position})
+		
+		tween1:Play()
+		tween1.Completed:Wait()
+		tween2:Play()
+	end
+	
+	--#region Handle Functions (Event Connections)
+
+	local selectedPet, selectedSeed, selectedEgg = nil, nil, nil
+
+	local function handleSpawnPet(petName, amount, kg, age)
+		if not petName then return end
+		local numAmount = tonumber(amount) or 1
+		local numKg = tonumber(kg) or 1
+		local numAge = tonumber(age) or 1
+		
+		for i = 1, numAmount do
+			if RunService:IsStudio() then
+				warn("Would spawn:", petName, numKg, numAge)
+			else
+				Spawner.SpawnPet(petName, numKg, numAge)
+			end
+			task.wait()
+		end
+	end
+	
+	local function handlePlaceSeed(seedName)
+		if not seedName then return end
+		if Spawner.PlaceSeed then
+			if RunService:IsStudio() then
+				warn("Would place seed:", seedName)
+			else
+				Spawner.PlaceSeed(seedName)
+			end
+		end
+	end
+	
+	local function handleSpawnEgg(eggName, amount)
+		if not eggName then return end
+		local numAmount = tonumber(amount) or 1
+		for i = 1, numAmount do
+			if Spawner.SpawnEgg then
+				if RunService:IsStudio() then
+					warn("Would spawn egg:", eggName)
+				else
+					Spawner.SpawnEgg(eggName)
+				end
+			else
+				warn("Spawner.SpawnEgg function not found in the library.")
+			end
+			task.wait()
+		end
+	end
+
+	local function handleDupeItem()
+		local player = Players.LocalPlayer
+		local character = player.Character
+		if not character then return end
+		
+		local heldTool = character:FindFirstChildOfClass("Tool")
+		if heldTool then
+			heldTool:Clone().Parent = player:FindFirstChildOfClass("Backpack")
+		else
+			warn("No tool equipped to duplicate.")
+		end
+	end
+	
+	--#endregion
+
+	--#region UI Creation
+	
+	-- Main ScreenGui
+	local MainGui = Instance.new("ScreenGui")
+	MainGui.Name = "KawaiiSpawner"
+	MainGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	MainGui.ResetOnSpawn = false
+
+	-- Main Frame
+	local MainFrame = Instance.new("Frame")
+	MainFrame.Name = "MainFrame"
+	MainFrame.Size = UDim2.new(0, 520, 0, 380)
+	MainFrame.Position = UDim2.new(0.5, -260, 0.5, -190)
+	MainFrame.BackgroundColor3 = Color3.fromRGB(255, 224, 235) -- Pastel Pink
+	MainFrame.BorderSizePixel = 0
+	MainFrame.Parent = MainGui
+	
+	local UICornerMain = Instance.new("UICorner")
+	UICornerMain.CornerRadius = UDim.new(0, 16)
+	UICornerMain.Parent = MainFrame
+	
+	local UIStrokeMain = Instance.new("UIStroke")
+	UIStrokeMain.Color = Color3.fromRGB(255, 255, 255)
+	UIStrokeMain.Thickness = 2
+	UIStrokeMain.Parent = MainFrame
+
+	-- Title Bar
+	local TitleBar = Instance.new("Frame")
+	TitleBar.Name = "TitleBar"
+	TitleBar.Size = UDim2.new(1, 0, 0, 35)
+	TitleBar.BackgroundColor3 = Color3.fromRGB(255, 183, 203) -- Brighter Pink
+	TitleBar.BorderSizePixel = 0
+	TitleBar.Parent = MainFrame
+
+	local UICornerTitle = Instance.new("UICorner")
+	UICornerTitle.CornerRadius = UDim.new(0, 16)
+	UICornerTitle.Parent = TitleBar
+	
+	local TitleLabel = Instance.new("TextLabel")
+	TitleLabel.Name = "TitleLabel"
+	TitleLabel.Size = UDim2.new(1, -10, 1, 0)
+	TitleLabel.Position = UDim2.new(0, 5, 0, 0)
+	TitleLabel.BackgroundTransparency = 1
+	TitleLabel.Font = Enum.Font.FredokaOne
+	TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	TitleLabel.TextSize = 20
+	TitleLabel.Text = "❤  Kawaii Spawner  ❤"
+	TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	TitleLabel.Parent = TitleBar
+
+	-- Tab Container
+	local TabContainer = Instance.new("Frame")
+	TabContainer.Name = "TabContainer"
+	TabContainer.Size = UDim2.new(0, 120, 1, -45)
+	TabContainer.Position = UDim2.new(0, 10, 0, 45)
+	TabContainer.BackgroundTransparency = 1
+	TabContainer.Parent = MainFrame
+
+	-- Content Container
+	local ContentContainer = Instance.new("Frame")
+	ContentContainer.Name = "ContentContainer"
+	ContentContainer.Size = UDim2.new(1, -140, 1, -55)
+	ContentContainer.Position = UDim2.new(0, 130, 0, 45)
+	ContentContainer.BackgroundTransparency = 1
+	ContentContainer.Parent = MainFrame
+	
+	-- Draggability for Title Bar
+	local dragging = false
+	local dragInput, dragStart, startPos
+	TitleBar.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = MainFrame.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+	TitleBar.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput and dragging then
+			local delta = input.Position - dragStart
+			MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+
+	--#endregion
+
+	--#region Page & Tab Creation
+	
+	local pages = {}
+	local tabs = {}
+	
+	local function createTab(name)
+		local TabButton = Instance.new("TextButton")
+		TabButton.Name = name .. "Tab"
+		TabButton.Size = UDim2.new(1, 0, 0, 35)
+		TabButton.BackgroundColor3 = Color3.fromRGB(222, 222, 222) -- Inactive Grey
+		TabButton.TextColor3 = Color3.fromRGB(100, 100, 100)
+		TabButton.Text = name
+		TabButton.Font = Enum.Font.FredokaOne
+		TabButton.TextSize = 18
+		TabButton.Parent = TabContainer
+		
+		Instance.new("UICorner", TabButton).CornerRadius = UDim.new(0, 8)
+		Instance.new("UIPadding", TabButton).PaddingTop = UDim.new(0, 2)
+		
+		local PageFrame = Instance.new("Frame")
+		PageFrame.Name = name .. "Page"
+		PageFrame.Size = UDim2.new(1, 0, 1, 0)
+		PageFrame.BackgroundTransparency = 1
+		PageFrame.Visible = false
+		PageFrame.Parent = ContentContainer
+		
+		pages[name] = PageFrame
+		tabs[name] = TabButton
+		
+		return PageFrame
+	end
+	
+	-- Create pages
+	local petsPage = createTab("Pets")
+	local seedsPage = createTab("Seeds")
+	local eggsPage = createTab("Eggs")
+	local utilsPage = createTab("Utils")
+	
+	-- Layout for tabs
+	local tabLayout = Instance.new("UIListLayout", TabContainer)
+	tabLayout.Padding = UDim.new(0, 5)
+
+	local function switchTab(name)
+		for tabName, page in pairs(pages) do
+			local isSelected = (tabName == name)
+			page.Visible = isSelected
+			if isSelected then
+				tabs[tabName].BackgroundColor3 = Color3.fromRGB(173, 216, 230) -- Baby Blue
+				tabs[tabName].TextColor3 = Color3.fromRGB(255, 255, 255)
+			else
+				tabs[tabName].BackgroundColor3 = Color3.fromRGB(240, 240, 240)
+				tabs[tabName].TextColor3 = Color3.fromRGB(120, 120, 120)
+			end
+		end
+	end
+
+	for name, tab in pairs(tabs) do
+		tab.MouseButton1Click:Connect(function()
+			bounceButton(tab)
+			switchTab(name)
+		end)
+	end
+	
+	--#endregion
+
+	--#region Content Population
+	
+	-- Helper to create a scrolling list and populate it
+	local function createItemList(parent, itemNames, onSelect)
+		local ScrollingFrame = Instance.new("ScrollingFrame")
+		ScrollingFrame.Size = UDim2.new(1, 0, 1, -80)
+		ScrollingFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		ScrollingFrame.BorderSizePixel = 0
+		ScrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+		ScrollingFrame.ScrollBarImageColor3 = Color3.fromRGB(255, 183, 203)
+		ScrollingFrame.ScrollBarThickness = 6
+		ScrollingFrame.Parent = parent
+
+		Instance.new("UICorner", ScrollingFrame).CornerRadius = UDim.new(0, 8)
+		local UIListLayout = Instance.new("UIListLayout", ScrollingFrame)
+		UIListLayout.Padding = UDim.new(0, 4)
+		UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+		local currentSelection = nil
+		local canvasHeight = 0
+
+		for i, name in ipairs(itemNames) do
+			local ItemButton = Instance.new("TextButton")
+			ItemButton.Name = name
+			ItemButton.Size = UDim2.new(1, -8, 0, 30)
+			ItemButton.BackgroundColor3 = Color3.fromRGB(224, 240, 255) -- Lightest Blue
+			ItemButton.TextColor3 = Color3.fromRGB(80, 80, 80)
+			ItemButton.Font = Enum.Font.GothamSemibold
+			ItemButton.TextSize = 16
+			ItemButton.Text = name
+			ItemButton.LayoutOrder = i
+			ItemButton.Parent = ScrollingFrame
+
+			Instance.new("UICorner", ItemButton).CornerRadius = UDim.new(0, 6)
+			
+			canvasHeight = canvasHeight + 34
+			
+			ItemButton.MouseButton1Click:Connect(function()
+				if currentSelection then
+					currentSelection.BackgroundColor3 = Color3.fromRGB(224, 240, 255)
+				end
+				ItemButton.BackgroundColor3 = Color3.fromRGB(255, 183, 203) -- Selection Pink
+				currentSelection = ItemButton
+				onSelect(name)
+			end)
+		end
+		ScrollingFrame.CanvasSize = UDim2.new(0, 0, 0, canvasHeight)
+		return ScrollingFrame
+	end
+
+	-- Helper to create a text input box
+	local function createTextBox(parent, placeholder, position, size)
+		local TextBox = Instance.new("TextBox")
+		TextBox.Size = size
+		TextBox.Position = position
+		TextBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		TextBox.Font = Enum.Font.Gotham
+		TextBox.TextSize = 16
+		TextBox.TextColor3 = Color3.fromRGB(50, 50, 50)
+		TextBox.PlaceholderText = placeholder
+		TextBox.PlaceholderColor3 = Color3.fromRGB(180, 180, 180)
+		TextBox.ClearTextOnFocus = false
+		TextBox.Parent = parent
+		
+		Instance.new("UICorner", TextBox).CornerRadius = UDim.new(0, 8)
+		local stroke = Instance.new("UIStroke", TextBox)
+		stroke.Color = Color3.fromRGB(255, 183, 203)
+		stroke.Thickness = 1.5
+		
+		return TextBox
+	end
+
+	-- Helper to create a main action button
+	local function createActionButton(parent, text, position)
+		local ActionButton = Instance.new("TextButton")
+		ActionButton.Size = UDim2.new(1, 0, 0, 40)
+		ActionButton.Position = position
+		ActionButton.BackgroundColor3 = Color3.fromRGB(255, 249, 179) -- Pastel Yellow
+		ActionButton.TextColor3 = Color3.fromRGB(100, 80, 0)
+		ActionButton.Font = Enum.Font.FredokaOne
+		ActionButton.TextSize = 20
+		ActionButton.Text = "🌸 " .. text .. " 🌸"
+		ActionButton.Parent = parent
+		
+		Instance.new("UICorner", ActionButton).CornerRadius = UDim.new(0, 8)
+
+		ActionButton.MouseButton1Click:Connect(function()
+			bounceButton(ActionButton)
+		end)
+		
+		return ActionButton
+	end
+
+	-- == Populate Pets Page ==
+	createItemList(petsPage, pet_names, function(name) selectedPet = name end)
+	local petAmountInput = createTextBox(petsPage, "Amount", UDim2.new(0, 0, 1, -70), UDim2.new(0, 100, 0, 30))
+	local petKgInput = createTextBox(petsPage, "KG", UDim2.new(0, 110, 1, -70), UDim2.new(0, 60, 0, 30))
+	local petAgeInput = createTextBox(petsPage, "Age", UDim2.new(0, 180, 1, -70), UDim2.new(0, 60, 0, 30))
+	local spawnPetButton = createActionButton(petsPage, "Spawn Pet", UDim2.new(0, 0, 1, -35))
+	spawnPetButton.MouseButton1Click:Connect(function()
+		handleSpawnPet(selectedPet, petAmountInput.Text, petKgInput.Text, petAgeInput.Text)
+	end)
+
+	-- == Populate Seeds Page ==
+	createItemList(seedsPage, seed_names, function(name) selectedSeed = name end)
+	local placeSeedButton = createActionButton(seedsPage, "Place Seed", UDim2.new(0, 0, 1, -35))
+	placeSeedButton.MouseButton1Click:Connect(function()
+		handlePlaceSeed(selectedSeed)
+	end)
+	
+	-- == Populate Eggs Page ==
+	createItemList(eggsPage, egg_names, function(name) selectedEgg = name end)
+	local eggAmountInput = createTextBox(eggsPage, "Amount", UDim2.new(0, 0, 1, -70), UDim2.new(0, 100, 0, 30))
+	local spawnEggButton = createActionButton(eggsPage, "Spawn Egg", UDim2.new(0, 0, 1, -35))
+	spawnEggButton.MouseButton1Click:Connect(function()
+		handleSpawnEgg(selectedEgg, eggAmountInput.Text)
+	end)
+	
+	-- == Populate Utils Page ==
+	local dupeButton = createActionButton(utilsPage, "Dupe Held Item", UDim2.new(0, 0, 0, 5))
+	dupeButton.MouseButton1Click:Connect(handleDupeItem)
+	local utilsInfo = Instance.new("TextLabel", utilsPage)
+	utilsInfo.Size = UDim2.new(1, -10, 0, 100)
+	utilsInfo.Position = UDim2.new(0, 5, 0, 55)
+	utilsInfo.BackgroundTransparency = 1
+	utilsInfo.Font = Enum.Font.Gotham
+	utilsInfo.TextSize = 16
+	utilsInfo.TextColor3 = Color3.fromRGB(120, 120, 120)
+	utilsInfo.TextWrapped = true
+	utilsInfo.TextXAlignment = Enum.TextXAlignment.Left
+	utilsInfo.TextYAlignment = Enum.TextYAlignment.Top
+	utilsInfo.Text = "Equip a tool (like a watering can or shovel) and click the button to make a copy in your backpack."
+
+	--#endregion
+
+	-- Set initial state
+	switchTab("Pets")
+	MainGui.Parent = PlayerGui -- Parent at the very end
+
+	-- Add toggle key
+	UserInputService.InputBegan:Connect(function(input, gpe)
+		if not gpe and input.KeyCode == Enum.KeyCode.RightControl then
+			MainGui.Enabled = not MainGui.Enabled
+		end
+	end)
+
+	print("Kawaii Spawner UI Loaded! Press Right-Control to toggle.")
+end
+
+-- Run the function to start building your UI.
+BuildYourInterface()
