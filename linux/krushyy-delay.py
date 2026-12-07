@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """KRUSHYY DELAY Linux: read-only gamepad diagnostics. Does not write firmware/settings."""
-import argparse, glob, os, sys, time, statistics
+import argparse, glob, os, sys, time, statistics, select
 
 BANNER = r"""
  _  __RUSHYY DELAY
@@ -61,13 +61,15 @@ def main():
     print("Move both sticks, press buttons and squeeze triggers; release all controls for the final few seconds.")
     stamps=[]; counts={}; last_axis={}; started=time.monotonic()
     try:
-        for e in d.read_loop():
-            now=time.monotonic()
-            if now-started>=max(1,args.sample): break
-            if e.type in (1,3):
-                counts[e.type]=counts.get(e.type,0)+1
-                stamps.append(time.monotonic_ns())
-                if e.type==3: last_axis[e.code]=e.value
+        while time.monotonic()-started < max(1,args.sample):
+            ready,_,_=select.select([d.fd],[],[],0.2)
+            if not ready:
+                continue
+            for e in d.read():
+                if e.type in (1,3):
+                    counts[e.type]=counts.get(e.type,0)+1
+                    stamps.append(time.monotonic_ns())
+                    if e.type==3: last_axis[e.code]=e.value
     except KeyboardInterrupt: pass
     except PermissionError:
         print("Permission denied. See input-group instructions above."); return
