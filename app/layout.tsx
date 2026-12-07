@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 export const metadata: Metadata = {
- title: "KRUSHYY DELAY — PS5 Controller Tester",
- description: "Free browser-based PS5 DualSense controller tester, stick diagnostics, and 60Hz/120Hz setup guides for Chromebooks and computers."
+ title: "KRUSHYY Performance Lab — Play Without Limits",
+ description: "Free PlayStation and Xbox controller testing, analog stick diagnostics, connection checks and console optimization guides."
 };
-export const viewport: Viewport = { themeColor: "#070b13", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#07090e", width: "device-width", initialScale: 1 };
 export default function RootLayout({children}:{children:React.ReactNode}) { return <html lang="en"><body>{children}</body></html>; }
